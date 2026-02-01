@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SK-Client Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #0f172a; color: white; }
+        .inventory-container { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; background: #1e293b; padding: 12px; border-radius: 8px; border: 1px solid #334155; }
+        .slot { width: 100%; aspect-ratio: 1/1; background: #0f172a; border: 1px solid #475569; position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 4px; }
+        .slot:hover { border-color: #60a5fa; background: #1e293b; }
+        .slot span { font-size: 9px; text-align: center; color: #94a3b8; pointer-events: none; overflow: hidden; }
+        .slot .count { position: absolute; bottom: 1px; right: 3px; font-weight: bold; color: #fbbf24; font-size: 11px; }
+        #log { background: #020617; font-family: monospace; height: 350px; overflow-y: auto; font-size: 11px; }
+    </style>
+</head>
+<body class="p-6">
+    <div class="max-w-4xl mx-auto space-y-4">
+        <div class="bg-slate-800 p-4 rounded-lg flex gap-3 items-end border border-slate-700 shadow-lg">
+            <div class="flex-1"><label class="text-[10px] text-slate-400">HOST</label><input id="host" class="w-full bg-slate-900 p-2 rounded border border-slate-600 text-sm"></div>
+            <div class="w-20"><label class="text-[10px] text-slate-400">PORT</label><input id="port" class="w-full bg-slate-900 p-2 rounded border border-slate-600 text-sm" value="25565"></div>
+            <div class="w-32"><label class="text-[10px] text-slate-400">USER</label><input id="user" class="w-full bg-slate-900 p-2 rounded border border-slate-600 text-sm" value="SK_Bot"></div>
+            <button onclick="connect()" class="bg-blue-600 px-5 py-2 rounded font-bold hover:bg-blue-500 text-sm">LAUNCH</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="space-y-2">
+                <div class="flex justify-between items-center"><h2 id="window-title" class="text-xs font-bold text-slate-500 uppercase">Inventory</h2><span class="text-[10px] text-blue-400">Shift+Click to Quick-Move</span></div>
+                <div id="inv-grid" class="inventory-container"></div>
+            </div>
+
+            <div class="bg-slate-900 rounded-lg flex flex-col border border-slate-800 shadow-inner overflow-hidden">
+                <div id="log" class="p-4 space-y-1 text-blue-300"></div>
+                <div class="p-2 flex gap-2 bg-slate-800">
+                    <input id="chatMsg" class="flex-1 bg-slate-950 p-2 rounded text-xs outline-none border border-slate-700" placeholder="Chat/Commands..." onkeydown="if(event.key==='Enter') sendChat()">
+                    <button onclick="sendChat()" class="bg-slate-700 px-4 py-1 rounded text-xs">Send</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        const socket = io();
+        const grid = document.getElementById('inv-grid');
+
+        socket.on('bot-status', (data) => {
+            document.getElementById('window-title').textContent = data.windowTitle;
+            grid.innerHTML = '';
+            data.inventory.forEach(item => {
+                const slotDiv = document.createElement('div');
+                slotDiv.className = 'slot';
+                // Pass the shiftKey event status
+                slotDiv.onclick = (e) => socket.emit('window-click', { slot: item.slot, shift: e.shiftKey });
+                
+                if (item.name) {
+                    slotDiv.innerHTML = `<span>${item.name}</span><div class="count">${item.count}</div>`;
+                }
+                grid.appendChild(slotDiv);
+            });
+        });
+
+        socket.on('log', (msg) => {
+            const d = document.createElement('div');
+            d.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            const log = document.getElementById('log');
+            log.appendChild(d);
+            log.scrollTop = log.scrollHeight;
+        });
+
+        function connect() {
+            socket.emit('join-server', {
+                host: document.getElementById('host').value,
+                port: document.getElementById('port').value,
+                username: document.getElementById('user').value
+            });
+        }
+
+        function sendChat() {
+            socket.emit('send-chat', document.getElementById('chatMsg').value);
+            document.getElementById('chatMsg').value = '';
+        }
+    </script>
+</body>
+</html>
